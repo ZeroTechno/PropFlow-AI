@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PropFlow — AI Property Lead Triage &amp; Underwriting</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #020617;
+      color: #f1f5f9;
+      -webkit-font-smoothing: antialiased;
+    }
+    .dropzone-active {
+      border-color: #10b981 !important;
+      background-color: rgba(16, 185, 129, 0.06) !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen selection:bg-emerald-500/20 selection:text-emerald-200">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center">
+          <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5 12 3l9 7.5" />
+            <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+            <path d="M9 21v-6h6v6" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-semibold tracking-tight text-slate-100">PropFlow</h1>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400">$0 Stack</span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">AI Property Lead Triage &amp; Underwriting</p>
+        </div>
+      </div>
+
+      <!-- Failover Demo Toggle -->
+      <label
+        id="simToggleContainer"
+        for="simulate429Toggle"
+        class="inline-flex items-center gap-3 px-3.5 py-2 rounded-xl border border-slate-800 bg-slate-900/70 hover:border-slate-700 transition-colors cursor-pointer select-none"
+      >
+        <span id="simToggleLabel" class="text-xs font-medium text-slate-300">Simulate Gemini 429 Traffic Spike</span>
+        <div class="relative inline-flex items-center">
+          <input id="simulate429Toggle" type="checkbox" class="sr-only peer" />
+          <div class="w-9 h-5 rounded-full bg-slate-800 border border-slate-700 peer-checked:bg-amber-500/25 peer-checked:border-amber-500/60 transition-colors"></div>
+          <div class="absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-slate-400 peer-checked:translate-x-4 peer-checked:bg-amber-400 transition-all"></div>
+        </div>
+      </label>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-6 lg:px-8 py-10 space-y-12">
+    <!-- Toast Banner -->
+    <div id="toastBanner" class="hidden fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border border-slate-800 bg-slate-900/95 backdrop-blur px-4 py-3 shadow-2xl text-xs text-slate-200 flex items-center gap-2.5"></div>
+
+    <!-- Top Workspace: Input (Left) + Output (Right) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <!-- Left Panel: Lead Intake -->
+      <div class="lg:col-span-5 rounded-2xl border border-slate-800/90 bg-slate-900/40 p-6 sm:p-7 space-y-6">
+        <div class="space-y-1">
+          <h2 class="text-base font-semibold tracking-tight text-slate-100">Inbound Lead Intake</h2>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Paste a seller email, SMS, or broker note — or upload a <span class="font-mono text-slate-300">.txt</span> / <span class="font-mono text-slate-300">.pdf</span> flyer.
+          </p>
+        </div>
+
+        <!-- One-Click Sample Buttons -->
+        <div class="space-y-2.5">
+          <div class="text-[11px] uppercase tracking-wider font-medium text-slate-500">Quick Samples</div>
+          <div class="grid grid-cols-1 gap-2">
+            <button
+              type="button"
+              data-sample="distressed"
+              class="sample-btn group text-left px-3.5 py-2.5 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-emerald-500/40 hover:bg-slate-900/80 transition-all flex items-center justify-between gap-3"
+            >
+              <div>
+                <div class="text-xs font-medium text-slate-200 group-hover:text-emerald-300 transition-colors">Distressed Duplex - High Urgency</div>
+                <div class="text-[11px] text-slate-500">Denver, CO · Deep equity spread · 14-day close</div>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">Strong Buy</span>
+            </button>
+
+            <button
+              type="button"
+              data-sample="incomplete"
+              class="sample-btn group text-left px-3.5 py-2.5 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-amber-500/40 hover:bg-slate-900/80 transition-all flex items-center justify-between gap-3"
+            >
+              <div>
+                <div class="text-xs font-medium text-slate-200 group-hover:text-amber-300 transition-colors">Incomplete Seller Inquiry</div>
+                <div class="text-[11px] text-slate-500">Phoenix, AZ · Missing price &amp; rehab scope</div>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 shrink-0">Needs Review</span>
+            </button>
+
+            <button
+              type="button"
+              data-sample="overpriced"
+              class="sample-btn group text-left px-3.5 py-2.5 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-slate-600 hover:bg-slate-900/80 transition-all flex items-center justify-between gap-3"
+            >
+              <div>
+                <div class="text-xs font-medium text-slate-200 group-hover:text-slate-100 transition-colors">Overpriced Retail Listing</div>
+                <div class="text-[11px] text-slate-500">Austin, TX · Thin margin vs. comps ARV</div>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 shrink-0">Pass</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Textarea -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="rawTextInput" class="text-[11px] uppercase tracking-wider font-medium text-slate-500">Raw Lead Message</label>
+            <button id="clearInputBtn" type="button" class="text-[11px] text-slate-500 hover:text-slate-300 transition-colors">Clear</button>
+          </div>
+          <textarea
+            id="rawTextInput"
+            rows="6"
+            placeholder="Paste inbound seller email, wholesaler blast, or deal notes..."
+            class="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-4 py-3 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/30 transition-all resize-y leading-relaxed"
+          ></textarea>
+        </div>
+
+        <!-- File Upload Dropzone -->
+        <div class="space-y-2">
+          <div class="text-[11px] uppercase tracking-wider font-medium text-slate-500">Or Upload Document</div>
+          <div
+            id="dropzone"
+            class="relative rounded-xl border border-dashed border-slate-800 bg-slate-950/50 hover:border-slate-700 transition-colors p-4 text-center cursor-pointer"
+          >
+            <input id="fileInput" type="file" accept=".txt,.pdf" class="hidden" />
+            <div id="dropzoneDefault" class="space-y-1">
+              <p class="text-xs text-slate-400">
+                <span class="text-slate-200 font-medium">Click to upload</span> or drag &amp; drop
+              </p>
+              <p class="text-[11px] text-slate-600 font-mono">.TXT or .PDF lead flyer</p>
+            </div>
+            <div id="dropzoneSelected" class="hidden items-center justify-between gap-3 text-left">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span id="selectedFileName" class="text-xs font-mono text-slate-200 truncate"></span>
+              </div>
+              <button id="removeFileBtn" type="button" class="text-xs text-slate-500 hover:text-slate-200 shrink-0">Remove</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="inputError" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200"></div>
+
+        <!-- Submit Button -->
+        <button
+          id="triageBtn"
+          type="button"
+          class="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 font-semibold text-sm transition-all flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-950/40"
+        >
+          <span id="triageBtnText">Run AI Triage &amp; Underwriting</span>
+          <svg id="triageSpinner" class="hidden w-4 h-4 animate-spin text-slate-950" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4z"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Right Panel: Triage Output & Underwriting Inspector -->
+      <div class="lg:col-span-7 space-y-6">
+        <!-- Empty State -->
+        <div id="outputEmpty" class="rounded-2xl border border-dashed border-slate-800/90 bg-slate-900/20 p-12 text-center space-y-3">
+          <div class="w-10 h-10 mx-auto rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center">
+            <svg class="w-5 h-5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v3" />
+              <path d="M18.36 5.64 16.24 7.76" />
+              <path d="M21 12h-3" />
+              <path d="M5.64 5.64 7.76 7.76" />
+              <path d="M3 12h3" />
+              <path d="M9 18h6" />
+              <path d="M10 21h4" />
+              <path d="M8 14a4 4 0 1 1 8 0c0 1.3-.6 2.3-1.4 3H9.4C8.6 16.3 8 15.3 8 14Z" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-medium text-slate-200">No Lead Selected Yet</h3>
+          <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+            Choose a quick sample on the left, paste a deal message, or click any row in the live leads ledger below to inspect underwriting details.
+          </p>
+        </div>
+
+        <!-- Populated Output Card -->
+        <div id="outputCard" class="hidden rounded-2xl border border-slate-800/90 bg-slate-900/40 p-6 sm:p-7 space-y-7">
+          <!-- Execution Trace Strip -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-800/80">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span id="providerBadge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border"></span>
+              <span id="latencyBadge" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono bg-slate-950 border border-slate-800 text-slate-300"></span>
+            </div>
+            <div id="integrationBadges" class="flex items-center gap-2 text-[11px] font-mono"></div>
+          </div>
+
+          <!-- Deal Header -->
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="leadIdTag" class="text-xs font-mono text-slate-500"></span>
+                <span id="leadStatusBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full border"></span>
+                <span id="urgencyBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full border"></span>
+              </div>
+              <h2 id="dealAddress" class="text-lg font-semibold tracking-tight text-slate-100 break-words"></h2>
+              <p id="dealSubtitle" class="text-xs text-slate-400"></p>
+            </div>
+            <div id="dealRatingBadge" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold border shrink-0"></div>
+          </div>
+
+          <!-- Comps Spread Breakdown (3 KPI Tiles) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/70 p-4 space-y-1">
+              <div class="text-[11px] uppercase tracking-wider text-slate-500">Asking Price</div>
+              <div id="kpiAsking" class="text-lg font-mono font-semibold text-slate-100"></div>
+            </div>
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/70 p-4 space-y-1">
+              <div class="text-[11px] uppercase tracking-wider text-slate-500">Estimated ARV</div>
+              <div id="kpiArv" class="text-lg font-mono font-semibold text-slate-100"></div>
+              <div id="kpiPpsf" class="text-[11px] font-mono text-slate-500"></div>
+            </div>
+            <div class="rounded-xl border border-slate-800/90 bg-slate-950/70 p-4 space-y-1">
+              <div class="text-[11px] uppercase tracking-wider text-slate-500">Estimated Spread</div>
+              <div id="kpiSpread" class="text-lg font-mono font-semibold"></div>
+              <div id="kpiSpreadPct" class="text-[11px] font-mono text-slate-400"></div>
+            </div>
+          </div>
+
+          <!-- Condition & Missing Info -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="space-y-2">
+              <div class="text-[11px] uppercase tracking-wider font-medium text-slate-500">Condition &amp; Rehab Notes</div>
+              <p id="conditionNotes" class="text-xs text-slate-300 leading-relaxed rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5"></p>
+            </div>
+            <div class="space-y-2">
+              <div class="text-[11px] uppercase tracking-wider font-medium text-slate-500">Missing Underwriting Info</div>
+              <div id="missingInfoList" class="flex flex-wrap gap-1.5 rounded-xl border border-slate-800/80 bg-slate-950/50 p-3.5 min-h-[60px] content-start"></div>
+            </div>
+          </div>
+
+          <!-- Comparable Sales -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] uppercase tracking-wider font-medium text-slate-500">Matched North American Comps</div>
+              <span id="compMatchTag" class="text-[11px] font-mono text-slate-500"></span>
+            </div>
+            <div class="rounded-xl border border-slate-800/80 bg-slate-950/50 divide-y divide-slate-800/70">
+              <div id="marketNotes" class="px-4 py-2.5 text-xs text-slate-400"></div>
+              <div id="compsList" class="divide-y divide-slate-800/60"></div>
+            </div>
+          </div>
+
+          <!-- Editable Draft Reply -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="draftReplyBox" class="text-[11px] uppercase tracking-wider font-medium text-slate-500">Draft Acquisitions Reply (Editable)</label>
+              <button id="copyReplyBtn" type="button" class="text-xs text-slate-400 hover:text-emerald-400 transition-colors font-medium">Copy Reply</button>
+            </div>
+            <textarea
+              id="draftReplyBox"
+              rows="4"
+              class="w-full rounded-xl border border-slate-800 bg-slate-950/90 px-4 py-3 text-xs text-slate-200 focus:outline-none focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/30 transition-all leading-relaxed"
+            ></textarea>
+          </div>
+
+          <!-- Approve / Reject Action Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-800/80">
+            <span id="fallbackReasonNote" class="text-[11px] font-mono text-amber-400/90 truncate max-w-md"></span>
+            <div class="flex items-center gap-3 ml-auto">
+              <button
+                id="rejectBtn"
+                type="button"
+                class="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 hover:text-slate-100 text-slate-300 text-xs font-medium transition-colors disabled:opacity-50"
+              >
+                Reject Lead
+              </button>
+              <button
+                id="approveBtn"
+                type="button"
+                class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors disabled:opacity-50"
+              >
+                Approve Deal
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Section: Live Leads Table -->
+    <section class="rounded-2xl border border-slate-800/90 bg-slate-900/40 overflow-hidden">
+      <div class="px-6 py-5 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <h2 class="text-sm font-semibold tracking-tight text-slate-100">Live Leads Ledger</h2>
+          <span id="leadsCountBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-slate-400">0 leads</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-lg border border-slate-800 bg-slate-950/80 p-0.5 text-xs">
+            <button type="button" data-filter="All" class="filter-btn px-2.5 py-1 rounded-md bg-slate-800 text-slate-100 font-medium transition-colors">All</button>
+            <button type="button" data-filter="Pending" class="filter-btn px-2.5 py-1 rounded-md text-slate-400 hover:text-slate-200 transition-colors">Pending</button>
+            <button type="button" data-filter="Approved" class="filter-btn px-2.5 py-1 rounded-md text-slate-400 hover:text-slate-200 transition-colors">Approved</button>
+            <button type="button" data-filter="Rejected" class="filter-btn px-2.5 py-1 rounded-md text-slate-400 hover:text-slate-200 transition-colors">Rejected</button>
+          </div>
+          <button
+            id="refreshLeadsBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950/80 hover:border-slate-700 text-xs text-slate-400 hover:text-slate-200 transition-colors"
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-500 bg-slate-950/40">
+              <th class="py-3 px-6 font-medium">ID</th>
+              <th class="py-3 px-4 font-medium">Property &amp; Sender</th>
+              <th class="py-3 px-4 font-medium">Asking / ARV</th>
+              <th class="py-3 px-4 font-medium">Spread</th>
+              <th class="py-3 px-4 font-medium">Rating</th>
+              <th class="py-3 px-4 font-medium">LLM Trace</th>
+              <th class="py-3 px-4 font-medium">Status</th>
+              <th class="py-3 px-6 font-medium text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="leadsTableBody" class="divide-y divide-slate-800/60 text-xs">
+            <tr>
+              <td colspan="8" class="py-10 text-center text-slate-500">Loading leads...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLES = {
+      distressed:
+        "Hi team, this is Carlos Mendez. I have an off-market 4 bed 3 bath duplex at 1925 Columbine Park Blvd, Denver, CO 80211. Asking $515,000 cash. Both units are vacant after an estate transfer; needs roof repair, updated electrical panels, and cosmetic rehab. Seller is motivated and wants to close in 14 days.",
+      incomplete:
+        "Hey saw your postcard. Thinking about selling my house in Phoenix AZ sometime soon. It needs a bit of work inside. Let me know what you'd offer. - Dave",
+      overpriced:
+        "Hello, this is Rachel Kim with Crestview Realty. Sharing a turnkey 3 bed 2 bath single family home at 412 Oak Ridge Dr, Austin, TX 78704. Listed at $530,000 firm. Updated kitchen and flooring, tenant on a 10-month lease. No rush to sell.",
+    };
+
+    const state = {
+      leads: [],
+      selectedLead: null,
+      filter: 'All',
+      selectedFile: null,
+    };
+
+    // DOM elements
+    const simToggle = document.getElementById('simulate429Toggle');
+    const simToggleContainer = document.getElementById('simToggleContainer');
+    const simToggleLabel = document.getElementById('simToggleLabel');
+    const rawTextInput = document.getElementById('rawTextInput');
+    const clearInputBtn = document.getElementById('clearInputBtn');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const dropzoneDefault = document.getElementById('dropzoneDefault');
+    const dropzoneSelected = document.getElementById('dropzoneSelected');
+    const selectedFileName = document.getElementById('selectedFileName');
+    const removeFileBtn = document.getElementById('removeFileBtn');
+    const inputError = document.getElementById('inputError');
+    const triageBtn = document.getElementById('triageBtn');
+    const triageBtnText = document.getElementById('triageBtnText');
+    const triageSpinner = document.getElementById('triageSpinner');
+
+    const outputEmpty = document.getElementById('outputEmpty');
+    const outputCard = document.getElementById('outputCard');
+    const providerBadge = document.getElementById('providerBadge');
+    const latencyBadge = document.getElementById('latencyBadge');
+    const integrationBadges = document.getElementById('integrationBadges');
+    const leadIdTag = document.getElementById('leadIdTag');
+    const leadStatusBadge = document.getElementById('leadStatusBadge');
+    const urgencyBadge = document.getElementById('urgencyBadge');
+    const dealAddress = document.getElementById('dealAddress');
+    const dealSubtitle = document.getElementById('dealSubtitle');
+    const dealRatingBadge = document.getElementById('dealRatingBadge');
+    const kpiAsking = document.getElementById('kpiAsking');
+    const kpiArv = document.getElementById('kpiArv');
+    const kpiPpsf = document.getElementById('kpiPpsf');
+    const kpiSpread = document.getElementById('kpiSpread');
+    const kpiSpreadPct = document.getElementById('kpiSpreadPct');
+    const conditionNotes = document.getElementById('conditionNotes');
+    const missingInfoList = document.getElementById('missingInfoList');
+    const compMatchTag = document.getElementById('compMatchTag');
+    const marketNotes = document.getElementById('marketNotes');
+    const compsList = document.getElementById('compsList');
+    const draftReplyBox = document.getElementById('draftReplyBox');
+    const copyReplyBtn = document.getElementById('copyReplyBtn');
+    const fallbackReasonNote = document.getElementById('fallbackReasonNote');
+    const approveBtn = document.getElementById('approveBtn');
+    const rejectBtn = document.getElementById('rejectBtn');
+
+    const leadsTableBody = document.getElementById('leadsTableBody');
+    const leadsCountBadge = document.getElementById('leadsCountBadge');
+    const refreshLeadsBtn = document.getElementById('refreshLeadsBtn');
+    const toastBanner = document.getElementById('toastBanner');
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatCurrency(num) {
+      const val = Number(num || 0);
+      if (!val) return 'Not Provided';
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: 0,
+      }).format(val);
+    }
+
+    let toastTimer = null;
+    function showToast(message, tone = 'emerald') {
+      const dotClass = tone === 'amber' ? 'bg-amber-400' : 'bg-emerald-400';
+      toastBanner.innerHTML = `<span class="w-2 h-2 rounded-full ${dotClass} shrink-0"></span><span>${escapeHtml(message)}</span>`;
+      toastBanner.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastBanner.classList.add('hidden'), 3400);
+    }
+
+    function setError(message) {
+      if (!message) {
+        inputError.classList.add('hidden');
+        inputError.textContent = '';
+      } else {
+        inputError.textContent = message;
+        inputError.classList.remove('hidden');
+      }
+    }
+
+    function setFile(file) {
+      state.selectedFile = file || null;
+      if (state.selectedFile) {
+        selectedFileName.textContent = `${state.selectedFile.name} (${Math.max(1, Math.round(state.selectedFile.size / 1024))} KB)`;
+        dropzoneDefault.classList.add('hidden');
+        dropzoneSelected.classList.remove('hidden');
+        dropzoneSelected.classList.add('flex');
+      } else {
+        fileInput.value = '';
+        dropzoneDefault.classList.remove('hidden');
+        dropzoneSelected.classList.add('hidden');
+        dropzoneSelected.classList.remove('flex');
+      }
+    }
+
+    function ratingClasses(rating) {
+      if (rating === 'Strong Buy') {
+        return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+      }
+      if (rating === 'Needs Review') {
+        return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+      }
+      return 'bg-slate-800/80 text-slate-400 border-slate-700';
+    }
+
+    function statusClasses(status) {
+      if (status === 'Approved') {
+        return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+      }
+      if (status === 'Rejected') {
+        return 'bg-slate-800/80 text-slate-400 border-slate-700';
+      }
+      return 'bg-amber-500/10 text-amber-300 border-amber-500/25';
+    }
+
+    function urgencyClasses(urgency) {
+      if (urgency === 'High') {
+        return 'bg-amber-500/10 text-amber-400 border-amber-500/30';
+      }
+      return 'bg-slate-900 text-slate-400 border-slate-800';
+    }
+
+    function getProviderDisplay(lead) {
+      const provider = (lead.provider_used || '').toLowerCase();
+      const model = lead.model_used || '';
+      const fallback = Boolean(lead.fallback_triggered);
+
+      if (provider === 'groq') {
+        return {
+          label: `Groq Failover · ${model || 'openai/gpt-oss-120b'}`,
+          shortLabel: 'Groq Failover',
+          isFailover: true,
+        };
+      }
+      if (fallback) {
+        return {
+          label: `Gemini Flash-Lite Failover · ${model || 'gemini-3.5-flash-lite'}`,
+          shortLabel: 'Flash-Lite',
+          isFailover: true,
+        };
+      }
+      return {
+        label: `Gemini Flash · ${model || 'gemini-3.5-flash'}`,
+        shortLabel: 'Gemini Flash',
+        isFailover: false,
+      };
+    }
+
+    function renderSelectedLead(lead) {
+      state.selectedLead = lead;
+      if (!lead) {
+        outputEmpty.classList.remove('hidden');
+        outputCard.classList.add('hidden');
+        return;
+      }
+
+      outputEmpty.classList.add('hidden');
+      outputCard.classList.remove('hidden');
+
+      // Execution trace
+      const trace = getProviderDisplay(lead);
+      providerBadge.className = `inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ${
+        trace.isFailover
+          ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+          : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+      }`;
+      providerBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${trace.isFailover ? 'bg-amber-400' : 'bg-emerald-400'}"></span><span>${escapeHtml(trace.label)}</span>`;
+      latencyBadge.textContent = `${Math.round(Number(lead.latency_ms || 0))} ms`;
+
+      // Integration status chips (present immediately after POST /api/triage)
+      integrationBadges.innerHTML = '';
+      if (lead.integrations) {
+        const dStatus = lead.integrations.discord?.status || 'skipped';
+        const sStatus = lead.integrations.google_sheet?.status || 'skipped';
+        const dClass = dStatus === 'sent'
+          ? 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10'
+          : 'text-slate-500 border-slate-800 bg-slate-950';
+        const sClass = sStatus === 'sent'
+          ? 'text-emerald-400 border-emerald-500/25 bg-emerald-500/10'
+          : 'text-slate-500 border-slate-800 bg-slate-950';
+
+        integrationBadges.innerHTML = `
+          <span class="px-2 py-0.5 rounded-full border ${dClass}">Discord: ${escapeHtml(dStatus)}</span>
+          <span class="px-2 py-0.5 rounded-full border ${sClass}">Sheets: ${escapeHtml(sStatus)}</span>
+        `;
+      }
+
+      // Deal header
+      leadIdTag.textContent = `LEAD #${lead.id}`;
+      leadStatusBadge.className = `text-[11px] font-medium px-2 py-0.5 rounded-full border ${statusClasses(lead.status)}`;
+      leadStatusBadge.textContent = lead.status;
+
+      urgencyBadge.className = `text-[11px] font-medium px-2 py-0.5 rounded-full border ${urgencyClasses(lead.urgency_level)}`;
+      urgencyBadge.textContent = `${lead.urgency_level} Urgency`;
+
+      dealAddress.textContent = lead.property_address || 'Unknown Address';
+      dealSubtitle.textContent = `${lead.property_type || 'Property'} · Submitted by ${lead.sender_name || 'Unknown'}${lead.source_filename ? ` · File: ${lead.source_filename}` : ''}`;
+
+      dealRatingBadge.className = `px-3.5 py-1.5 rounded-xl text-xs font-semibold border shrink-0 ${ratingClasses(lead.deal_rating)}`;
+      dealRatingBadge.textContent = lead.deal_rating;
+
+      // KPIs
+      const asking = Number(lead.asking_price || 0);
+      const arv = Number(lead.estimated_arv || 0);
+      const spread = Number(lead.spread || 0);
+      const spreadPct = Number(lead.spread_pct || 0);
+
+      kpiAsking.textContent = formatCurrency(asking);
+      kpiArv.textContent = formatCurrency(arv);
+      kpiPpsf.textContent = lead.avg_price_per_sqft ? `$${Math.round(lead.avg_price_per_sqft)} / sqft avg` : '';
+
+      if (asking > 0) {
+        kpiSpread.textContent = `${spread >= 0 ? '+' : '-'}${formatCurrency(Math.abs(spread))}`;
+        kpiSpread.className = `text-lg font-mono font-semibold ${
+          spreadPct >= 20 ? 'text-emerald-400' : spreadPct >= 10 ? 'text-amber-400' : 'text-slate-400'
+        }`;
+        kpiSpreadPct.textContent = `${spreadPct.toFixed(1)}% of ARV`;
+      } else {
+        kpiSpread.textContent = 'Pending';
+        kpiSpread.className = 'text-lg font-mono font-semibold text-amber-400';
+        kpiSpreadPct.textContent = 'Asking price required';
+      }
+
+      // Condition & Missing info
+      conditionNotes.textContent = lead.condition_notes || 'No condition notes extracted.';
+      const missing = Array.isArray(lead.missing_info) ? lead.missing_info : [];
+      if (missing.length === 0) {
+        missingInfoList.innerHTML = '<span class="text-xs text-emerald-400/90">All key underwriting details present.</span>';
+      } else {
+        missingInfoList.innerHTML = missing
+          .map(
+            (item) =>
+              `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] bg-slate-900 border border-slate-800 text-slate-300">${escapeHtml(item)}</span>`
+          )
+          .join('');
+      }
+
+      // Comps
+      compMatchTag.textContent = `${lead.matched_city || ''} · ${lead.match_confidence || 'matched'} match`;
+      marketNotes.textContent = lead.market_notes || '';
+      const sales = Array.isArray(lead.comparable_sales) ? lead.comparable_sales : [];
+      compsList.innerHTML = sales
+        .map(
+          (c) => `
+          <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-slate-300">${escapeHtml(c.address)}</span>
+            <div class="flex items-center gap-4 font-mono text-[11px] text-slate-400">
+              <span>${Number(c.sqft || 0).toLocaleString()} sqft</span>
+              <span>${escapeHtml(c.distance_miles)} mi</span>
+              <span class="text-slate-200 font-medium">${formatCurrency(c.sold_price)}</span>
+            </div>
+          </div>`
+        )
+        .join('');
+
+      // Editable reply & fallback note
+      draftReplyBox.value = lead.draft_reply || '';
+      fallbackReasonNote.textContent = lead.fallback_triggered && lead.fallback_reason
+        ? `Failover trigger: ${lead.fallback_reason}`
+        : '';
+    }
+
+    function renderLeadsTable() {
+      const filtered =
+        state.filter === 'All'
+          ? state.leads
+          : state.leads.filter((l) => (l.status || '').toLowerCase() === state.filter.toLowerCase());
+
+      leadsCountBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'lead' : 'leads'}`;
+
+      if (filtered.length === 0) {
+        leadsTableBody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 text-center text-slate-500">
+              No leads found${state.filter !== 'All' ? ` with status "${escapeHtml(state.filter)}"` : ''}. Run a triage above to get started.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      leadsTableBody.innerHTML = filtered
+        .map((lead) => {
+          const isSelected = state.selectedLead && state.selectedLead.id === lead.id;
+          const trace = getProviderDisplay(lead);
+          const asking = Number(lead.asking_price || 0);
+          const spreadText = asking > 0
+            ? `${Number(lead.spread) >= 0 ? '+' : '-'}${formatCurrency(Math.abs(Number(lead.spread)))} (${Number(lead.spread_pct).toFixed(1)}%)`
+            : 'Pending';
+
+          return `
+            <tr
+              data-lead-id="${lead.id}"
+              class="lead-row cursor-pointer transition-colors ${isSelected ? 'bg-slate-800/50' : 'hover:bg-slate-900/80'}"
+            >
+              <td class="py-3.5 px-6 font-mono text-slate-500">#${lead.id}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-medium text-slate-200 max-w-xs truncate">${escapeHtml(lead.property_address)}</div>
+                <div class="text-[11px] text-slate-500">${escapeHtml(lead.sender_name)} · ${escapeHtml(lead.property_type)}</div>
+              </td>
+              <td class="py-3.5 px-4 font-mono">
+                <div class="text-slate-200">${formatCurrency(lead.asking_price)}</div>
+                <div class="text-[11px] text-slate-500">ARV ${formatCurrency(lead.estimated_arv)}</div>
+              </td>
+              <td class="py-3.5 px-4 font-mono ${
+                asking <= 0 ? 'text-amber-400' : Number(lead.spread_pct) >= 20 ? 'text-emerald-400' : Number(lead.spread_pct) >= 10 ? 'text-amber-400' : 'text-slate-400'
+              }">${escapeHtml(spreadText)}</td>
+              <td class="py-3.5 px-4">
+                <span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${ratingClasses(lead.deal_rating)}">${escapeHtml(lead.deal_rating)}</span>
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full ${trace.isFailover ? 'bg-amber-400' : 'bg-emerald-400'}"></span>
+                  <span class="text-slate-300">${escapeHtml(trace.shortLabel)}</span>
+                  <span class="font-mono text-[11px] text-slate-500">${Math.round(Number(lead.latency_ms || 0))}ms</span>
+                </div>
+              </td>
+              <td class="py-3.5 px-4">
+                <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusClasses(lead.status)}">${escapeHtml(lead.status)}</span>
+              </td>
+              <td class="py-3.5 px-6 text-right whitespace-nowrap">
+                <button
+                  type="button"
+                  data-action="approve"
+                  data-id="${lead.id}"
+                  class="row-action-btn text-[11px] font-medium px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors mr-1.5"
+                >Approve</button>
+                <button
+                  type="button"
+                  data-action="reject"
+                  data-id="${lead.id}"
+                  class="row-action-btn text-[11px] font-medium px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 hover:border-slate-600 transition-colors"
+                >Reject</button>
+              </td>
+            </tr>`;
+        })
+        .join('');
+    }
+
+    async function fetchLeads(preserveSelection = true) {
+      try {
+        const res = await fetch('/api/leads');
+        if (!res.ok) throw new Error('Failed to load leads');
+        const data = await res.json();
+        state.leads = Array.isArray(data) ? data : [];
+
+        if (preserveSelection && state.selectedLead) {
+          const updated = state.leads.find((l) => l.id === state.selectedLead.id);
+          if (updated) {
+            // Preserve transient integration telemetry if same lead
+            const prevIntegrations = state.selectedLead.integrations;
+            renderSelectedLead(prevIntegrations ? { ...updated, integrations: prevIntegrations } : updated);
+          }
+        } else if (!state.selectedLead && state.leads.length > 0) {
+          renderSelectedLead(state.leads[0]);
+        }
+
+        renderLeadsTable();
+      } catch (err) {
+        leadsTableBody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-amber-400">Unable to load leads: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function runTriage() {
+      setError('');
+      const rawText = rawTextInput.value.trim();
+      const simulate429 = simToggle.checked;
+
+      if (!state.selectedFile && !rawText) {
+        setError('Please enter a property lead message, pick a sample, or upload a .txt/.pdf file.');
+        return;
+      }
+
+      triageBtn.disabled = true;
+      triageBtnText.textContent = simulate429
+        ? 'Simulating 429 → Routing to Groq...'
+        : 'Running AI Underwriting...';
+      triageSpinner.classList.remove('hidden');
+
+      try {
+        let response;
+        if (state.selectedFile) {
+          const formData = new FormData();
+          formData.append('file', state.selectedFile);
+          formData.append('simulate_gemini_429', String(simulate429));
+          response = await fetch('/api/triage', {
+            method: 'POST',
+            body: formData,
+          });
+        } else {
+          response = await fetch('/api/triage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              raw_text: rawText,
+              simulate_gemini_429: simulate429,
+            }),
+          });
+        }
+
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(payload.detail || `Request failed (${response.status})`);
+        }
+
+        renderSelectedLead(payload);
+        setFile(null);
+        await fetchLeads(true);
+
+        const trace = getProviderDisplay(payload);
+        showToast(
+          `Lead #${payload.id} triaged via ${trace.shortLabel} in ${Math.round(payload.latency_ms)} ms`,
+          trace.isFailover ? 'amber' : 'emerald'
+        );
+      } catch (err) {
+        setError(err.message || 'Triage failed.');
+      } finally {
+        triageBtn.disabled = false;
+        triageBtnText.textContent = 'Run AI Triage & Underwriting';
+        triageSpinner.classList.add('hidden');
+      }
+    }
+
+    async function updateLeadStatus(leadId, action) {
+      const endpoint = action === 'approve' ? `/api/approve/${leadId}` : `/api/reject/${leadId}`;
+      const isActiveCard = state.selectedLead && state.selectedLead.id === leadId;
+      const options = { method: 'POST' };
+
+      if (action === 'approve' && isActiveCard) {
+        options.headers = { 'Content-Type': 'application/json' };
+        options.body = JSON.stringify({ draft_reply: draftReplyBox.value });
+      }
+
+      approveBtn.disabled = true;
+      rejectBtn.disabled = true;
+      try {
+        const res = await fetch(endpoint, options);
+        const updated = await res.json();
+        if (!res.ok) throw new Error(updated.detail || 'Update failed');
+
+        if (isActiveCard) {
+          const prevIntegrations = state.selectedLead.integrations;
+          renderSelectedLead(prevIntegrations ? { ...updated, integrations: prevIntegrations } : updated);
+        }
+        await fetchLeads(true);
+        showToast(
+          `Lead #${leadId} marked ${updated.status}`,
+          updated.status === 'Approved' ? 'emerald' : 'amber'
+        );
+      } catch (err) {
+        showToast(err.message || 'Status update failed', 'amber');
+      } finally {
+        approveBtn.disabled = false;
+        rejectBtn.disabled = false;
+      }
+    }
+
+    // Event listeners
+    simToggle.addEventListener('change', () => {
+      if (simToggle.checked) {
+        simToggleContainer.classList.add('border-amber-500/40', 'bg-amber-500/5');
+        simToggleLabel.classList.remove('text-slate-300');
+        simToggleLabel.classList.add('text-amber-300');
+      } else {
+        simToggleContainer.classList.remove('border-amber-500/40', 'bg-amber-500/5');
+        simToggleLabel.classList.add('text-slate-300');
+        simToggleLabel.classList.remove('text-amber-300');
+      }
+    });
+
+    document.querySelectorAll('.sample-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-sample');
+        if (SAMPLES[key]) {
+          setFile(null);
+          rawTextInput.value = SAMPLES[key];
+          setError('');
+          rawTextInput.focus();
+        }
+      });
+    });
+
+    clearInputBtn.addEventListener('click', () => {
+      rawTextInput.value = '';
+      setFile(null);
+      setError('');
+    });
+
+    dropzone.addEventListener('click', (e) => {
+      if (e.target === removeFileBtn) return;
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files && fileInput.files[0]) {
+        setFile(fileInput.files[0]);
+        setError('');
+      }
+    });
+
+    removeFileBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setFile(null);
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dropzone-active');
+    });
+
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('dropzone-active');
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dropzone-active');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        setFile(e.dataTransfer.files[0]);
+        setError('');
+      }
+    });
+
+    triageBtn.addEventListener('click', runTriage);
+
+    approveBtn.addEventListener('click', () => {
+      if (state.selectedLead) updateLeadStatus(state.selectedLead.id, 'approve');
+    });
+
+    rejectBtn.addEventListener('click', () => {
+      if (state.selectedLead) updateLeadStatus(state.selectedLead.id, 'reject');
+    });
+
+    copyReplyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(draftReplyBox.value);
+        copyReplyBtn.textContent = 'Copied';
+        setTimeout(() => (copyReplyBtn.textContent = 'Copy Reply'), 1600);
+      } catch {
+        showToast('Clipboard copy unavailable', 'amber');
+      }
+    });
+
+    document.querySelectorAll('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.getAttribute('data-filter');
+        document.querySelectorAll('.filter-btn').forEach((b) => {
+          const active = b.getAttribute('data-filter') === state.filter;
+          b.className = `filter-btn px-2.5 py-1 rounded-md transition-colors ${
+            active ? 'bg-slate-800 text-slate-100 font-medium' : 'text-slate-400 hover:text-slate-200'
+          }`;
+        });
+        renderLeadsTable();
+      });
+    });
+
+    refreshLeadsBtn.addEventListener('click', () => fetchLeads(true));
+
+    leadsTableBody.addEventListener('click', (e) => {
+      const actionBtn = e.target.closest('.row-action-btn');
+      if (actionBtn) {
+        e.stopPropagation();
+        const id = Number(actionBtn.getAttribute('data-id'));
+        const action = actionBtn.getAttribute('data-action');
+        updateLeadStatus(id, action);
+        return;
+      }
+
+      const row = e.target.closest('.lead-row');
+      if (row) {
+        const id = Number(row.getAttribute('data-lead-id'));
+        const lead = state.leads.find((l) => l.id === id);
+        if (lead) {
+          renderSelectedLead(lead);
+          renderLeadsTable();
+        }
+      }
+    });
+
+    // Initial load
+    fetchLeads(false);
+  </script>
+</body>
+</html>
